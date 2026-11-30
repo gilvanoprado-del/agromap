@@ -269,6 +269,26 @@ export default function AgroMap() {
   const [gdForm, setGdForm] = useState(null);
   const [gdFilterCliente, setGdFilterCliente] = useState("Todos");
   const [gdEditId, setGdEditId] = useState(null);
+  // ── Login ──
+  const [auth, setAuth] = useState(() => { try { return JSON.parse(localStorage.getItem("agromap_user") || "null"); } catch { return null; } });
+  const [loginForm, setLoginForm] = useState({ login: "", senha: "" });
+  const [loginErr, setLoginErr] = useState("");
+  const [loginBusy, setLoginBusy] = useState(false);
+  const doLogin = async () => {
+    setLoginErr(""); setLoginBusy(true);
+    try {
+      const rows = await sb("rpc/verificar_login", { method: "POST", body: JSON.stringify({ p_login: (loginForm.login || "").trim().toLowerCase(), p_senha: loginForm.senha }) });
+      if (rows && rows.length) {
+        const u = rows[0];
+        setAuth(u);
+        try { localStorage.setItem("agromap_user", JSON.stringify(u)); } catch {}
+      } else {
+        setLoginErr("Login ou senha incorretos.");
+      }
+    } catch (e) { setLoginErr("Erro ao entrar. Tente novamente."); }
+    setLoginBusy(false);
+  };
+  const doLogout = () => { setAuth(null); setLoginForm({ login: "", senha: "" }); try { localStorage.removeItem("agromap_user"); } catch {} };
 
   const showToast = (msg) => { setToast(msg); setTimeout(() => setToast(""), 2500); };
 
@@ -695,6 +715,31 @@ export default function AgroMap() {
     </div>
   );
 
+  // ── Tela de login ──
+  if (!auth) return (
+    <div className="min-h-screen bg-[#f2ede4] text-[#1a1a14] flex items-center justify-center px-4" style={{ fontFamily: "'Courier New', monospace" }}>
+      <div className={CARD + " w-full max-w-sm p-6"}>
+        <div className="text-center mb-6">
+          <div className="text-[#3a7a1a] font-black tracking-widest text-2xl">AGRO·MAP</div>
+          <div className="text-[#8a8a6a] text-xs mt-1">Acesso ao sistema</div>
+        </div>
+        <form onSubmit={(e) => { e.preventDefault(); if (!loginBusy) doLogin(); }}>
+          <label className="text-xs text-[#5a5a42] font-bold block mb-1">Usuário</label>
+          <input className={INP + " mb-3"} autoCapitalize="none" autoCorrect="off" value={loginForm.login}
+            onChange={e => setLoginForm(f => ({ ...f, login: e.target.value }))} placeholder="ex: gestor" />
+          <label className="text-xs text-[#5a5a42] font-bold block mb-1">Senha</label>
+          <input className={INP + " mb-4"} type="password" value={loginForm.senha}
+            onChange={e => setLoginForm(f => ({ ...f, senha: e.target.value }))} placeholder="sua senha" />
+          {loginErr && <div className="text-red-600 text-xs mb-3 text-center">{loginErr}</div>}
+          <button type="submit" disabled={loginBusy || !loginForm.login || !loginForm.senha}
+            className="w-full bg-[#3a7a1a] text-white font-black py-2.5 rounded-xl text-sm disabled:opacity-40">
+            {loginBusy ? "Entrando..." : "Entrar"}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+
   return (
     <div className="min-h-screen bg-[#f2ede4] text-[#1a1a14]" style={{ fontFamily: "'Courier New', monospace" }}>
       {/* Header */}
@@ -784,6 +829,10 @@ export default function AgroMap() {
           <div className="text-right text-xs text-[#5a5a42]">
             <div className="text-[#3a7a1a] font-bold">{farms.length} fazenda(s)</div>
             <div>{totalArea.toLocaleString("pt-BR")} ha</div>
+            <div className="mt-1 flex items-center justify-end gap-2">
+              <span className="text-[#8a8a6a]">👤 {auth?.nome || auth?.login}</span>
+              <button onClick={doLogout} className="text-[#b84a2a] font-bold hover:underline">Sair</button>
+            </div>
           </div>
         </div>
         <div className="max-w-5xl mx-auto px-4 flex gap-0.5 overflow-x-auto">
